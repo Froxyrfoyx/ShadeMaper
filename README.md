@@ -31,7 +31,7 @@ To keep the app fast and responsive during heavy scans, ShadeMaper separates the
 
 ## Key Security & Evasion Features
 
-* **Browser TLS Impersonation (`StealthEngine`):** Uses `curl_cffi` (`chrome120`) to copy real browser TLS handshakes (JA3/JA4) and HTTP/2 headers, helping get past basic bot checks from Cloudflare, AWS WAF, and Akamai.
+* **Browser TLS Impersonation (`StealthEngine`):** Uses `curl_cffi` (`chrome120`) to copy real browser TLS handshakes (JA3/JA4) and HTTP/2 headers, helping get prevents from a ban  from Cloudflare, AWS WAF, and Akamai.
 * **Human-Like Traffic & Rate Control (`BehavOptimize` & `AdaptRatelimiter`):**
   * Rotates `User-Agent` and `Referer` headers, adds random delays, and loads static files (`.css`, `.ico`, `.js`) in the background to blend in with normal user traffic.
   * Uses an adaptive rate limiter and a **Circuit Breaker** that automatically slows down or pauses requests if a server starts returning `429` or `503` errors.
@@ -94,7 +94,7 @@ To keep the app fast and responsive during heavy scans, ShadeMaper separates the
 
 ShadeMaper is currently at **`v0.9.0-beta`**. The core scanning engine and detectors are tested and working, though there are a few known edge cases:
 
-* **Strict Anti-Bot Gates:** Does not yet solve interactive JavaScript challenges or CAPTCHAs (like "Verify you are human" pages).
+* ** Anti-Bot Gates:** Does not yet solve challenges or CAPTCHAs (like "Verify you are human" pages).
 * **Headless Cookie Sync:** The Playwright DOM clicker runs in an isolated browser session and does not pass newly generated session cookies back to the `curl_cffi` workers.
 * **Complex SPAs:** Deep parameter fuzzing on heavy Single Page Applications can occasionally send malformed dynamic queries.
 
