@@ -1,8 +1,8 @@
-# ShadeMaper (v0.9.0-beta)
+## ShadeMaper (v0.9.0-beta)
 
-**ShadeMaper** is a desktop reconnaissance, attack surface mapping, and lightweight heuristic vulnerability analysis platform. Instead of relying on linear HTTP crawling, the application orchestrates distributed asynchronous workers, browser-level TLS impersonation, statistical timing analysis, and hardware-accelerated WebGL graph rendering to map web infrastructure in real time.
+**ShadeMaper** is a desktop tool for web reconnaissance, attack surface mapping, and vulnerability analysis. Instead of crawling pages one by one like a basic script, it uses async workers, realistic browser TLS fingerprints, statistical timing checks, and a live WebGL graph to map out web apps in real time.
 
-The system was architected, implemented, and covered with automated tests entirely solo.
+I designed, built, and wrote automated tests for this entire tool solo.
 
 ---
 
@@ -14,58 +14,58 @@ The system was architected, implemented, and covered with automated tests entire
 
 ![ShadeMaper Console Logs](https://github.com/user-attachments/assets/e34a1c9f-8084-40e3-a447-29941e0a230d)
 
-*Visualization of public endpoints mapped during authorized reconnaissance testing (WebGL node graph and live event console).*
+*Live view of mapped endpoints, WebGL node graph, and event logs during an authorized test.*
 
 ---
 
-## Architectural Deep Dive
+## How It Works Under the Hood
 
-Unlike basic single-threaded crawlers, ShadeMaper decouples the graphical user interface, network I/O, and CPU-bound heuristic calculations across isolated execution contexts:
+To keep the app fast and responsive during heavy scans, ShadeMaper separates the UI, network requests, and heavy math into different layers:
 
-* **Hybrid Event Loop Architecture (`PySide6` + `qasync`):** Integrates Qt's main GUI thread with Python's `asyncio` event loop. This prevents UI freezes while hundreds of concurrent network coroutines, log streams, and WebGL canvas updates execute simultaneously.
-* **Distributed Task Broker & State Management (`Redis`):** Uses Redis in-memory data structures (`task_queue`, `visited`, `scheduled_queue`) with connection keep-alive and automatic retry policies to coordinate asynchronous worker pools, guarantee URL deduplication, and prevent cyclic crawling traps.
-* **CPU-Bound Offloading (`ProcessPoolExecutor`):** Isolates heavy heuristic scoring and payload analysis tasks into separate worker processes, bypassing Python's Global Interpreter Lock (GIL) so network coroutines remain non-blocking.
-* **Hardware-Accelerated Graph Engine (`VivaGraphJS` + `Chromium`):** Embeds a Chromium engine via `QWebEngineView` to render large node networks via WebGL. Graph traversal algorithms compute and highlight the shortest paths from the root domain to vuln  endpoints within 20–30 seconds of scanning if target has them.
-
----
-
-## Core Security & Evasion Modules
-
-* **Stealth & TLS Fingerprint Impersonation (`StealthEngine`):** Built on `curl_cffi` (`chrome120` impersonation) to replicate legitimate browser TLS handshakes (JA3/JA4) and HTTP/2 frame structures, bypassing basic bot-mitigation checks from Cloudflare, AWS WAF, and Akamai.
-* **Behavioral Simulation & Load Control (`BehavOptimize` & `AdaptRatelimiter`):**
-  * Dynamically rotates `User-Agent` and `Referer` headers per request while injecting randomized delays and background static asset requests (`.css`, `.ico`, `.js`) to mimic organic user traffic.
-  * Implements an AIMD-style adaptive rate limiter alongside a **Circuit Breaker** that automatically pauses requests to domains returning `429` or `503` status codes.
-* **Dynamic Payload Obfuscation (`PayloadHider`):** Mutates injection vectors on the fly using Hex, Unicode, Double URL-encoding, null-byte injection (`%00`), and inline SQL/comment noise (`/*--!*/`) to evade signature-based WAF rules.
-* **Statistical Timing Anomaly Detection (`ResonanceDetector`):**
-  * Tracks historical response latencies per endpoint and applies **Z-score statistical analysis** (mean and standard deviation) to detect blind time-based anomalies without triggering false positives on network jitter.
-  * Executes an automated **`doublecheck` validation routine**: when an anomaly is flagged, the engine dynamically mutates the payload's delay parameter (e.g., scaling `SLEEP(4)` to `SLEEP(9)`) and re-tests the endpoint to confirm proportional server latency.
-* **Weighted Soft-404 Heuristic Engine:** Evaluates HTTP responses using a multi-factor scoring system (HTML structural tags, content-type validation, and regex key-value matching) to filter out custom `200 OK` error pages and accurately identify exposed `.env`, `.git/config`, and backup files.
-* **DOM Discovery & Hidden Route Prediction (`DomScaner` & `PhantomNodedetector`):** Uses headless browser rendering (`Playwright`) to trigger dynamic UI elements and extract hidden query parameters, combined with heuristic path prediction for unlinked endpoints.
+* **Smooth UI & Async Networking (`PySide6` + `qasync`):** Connects Qt's main window with Python's `asyncio` loop so the interface never freezes, even with hundreds of active requests and live graph updates running at once.
+* **Task Queue & Deduplication (`Redis`):** Uses Redis (`task_queue`, `visited`, `scheduled_queue`) with auto-retries to coordinate async workers, skip duplicate URLs, and avoid infinite crawl loops.
+* **Multi-Core Processing (`ProcessPoolExecutor`):** Moves heavy scoring and payload analysis into separate CPU processes, bypassing Python's GIL so network workers stay fast.
+* **Live WebGL Graph (`VivaGraphJS` + `Chromium`):** Runs an embedded browser view (`QWebEngineView`) to render large site maps smoothly. Once a target is scanned, pathfinding highlights the shortest route from the root domain to vulnerable endpoints within 20–30 seconds.
 
 ---
 
-## Technology Stack
+## Key Security & Evasion Features
 
-* **Core & Concurrency:** Python 3.11+, `asyncio`, `concurrent.futures` (`ProcessPoolExecutor`), `multiprocessing`
-* **GUI & Graphics:** `PySide6` (Qt for Python), `qasync`, `QWebEngineView`, `VivaGraphJS` (WebGL)
-* **Message Broker & Caching:** `Redis` (with automatic failover/retry configuration)
+* **Browser TLS Impersonation (`StealthEngine`):** Uses `curl_cffi` (`chrome120`) to copy real browser TLS handshakes (JA3/JA4) and HTTP/2 headers, helping get past basic bot checks from Cloudflare, AWS WAF, and Akamai.
+* **Human-Like Traffic & Rate Control (`BehavOptimize` & `AdaptRatelimiter`):**
+  * Rotates `User-Agent` and `Referer` headers, adds random delays, and loads static files (`.css`, `.ico`, `.js`) in the background to blend in with normal user traffic.
+  * Uses an adaptive rate limiter and a **Circuit Breaker** that automatically slows down or pauses requests if a server starts returning `429` or `503` errors.
+* **Payload Obfuscation (`PayloadHider`):** Encodes and mutates test payloads on the fly (Hex, Unicode, Double URL-encoding, null bytes `%00`, and inline SQL comments `/*--!*/`) to test how well WAF rules catch bypassed signatures.
+* **Smart Timing Checks (`ResonanceDetector`):**
+  * Tracks normal server response times for each endpoint and uses **Z-score math** (mean and standard deviation) to spot blind time-based delays without false alarms from lag spikes.
+  * Runs an automatic **`doublecheck` step**: if an endpoint looks slow, it scales up the delay payload (for example, changing `SLEEP(4)` to `SLEEP(9)`) and re-tests to make sure the server delay scales proportionally.
+* **Smart Soft-404 Filter:** Scores responses based on HTML tags, content types, and keyword patterns to filter out fake `200 OK` error pages and accurately spot exposed `.env`, `.git/config`, or backup files.
+* **Hidden Route & DOM Discovery (`DomScanner` & `PhantomNodeDetector`):** Uses headless Playwright to click dynamic UI elements and uncover hidden query parameters, paired with path prediction to find unlinked routes.
+
+---
+
+## Tech Stack
+
+* **Core & Concurrency:** Python 3.11+, `asyncio`, `ProcessPoolExecutor`, `multiprocessing`
+* **Desktop UI & Graph:** `PySide6` (Qt), `qasync`, `QWebEngineView`, `VivaGraphJS` (WebGL)
+* **Queue & State:** `Redis`
 * **Networking & Stealth:** `curl_cffi` (BoringSSL / TLS impersonation), `fake-useragent`
-* **Parsing & Headless DOM:** `BeautifulSoup4`, `Playwright`
-* **Quality Assurance:** `pytest` (unit and integration test suites for asynchronous workers and detectors)
+* **Parsing & Headless Browser:** `BeautifulSoup4`, `Playwright`
+* **Testing:** `pytest` (unit and integration tests for workers and detectors)
 
 ---
 
 ## Installation & Quick Start
 
-### Prerequisites
+### Requirements
 * Python 3.11+
-* Running local **Redis** server (`127.0.0.1:6379`)
+* Local **Redis** server running on `127.0.0.1:6379`
 
 ### Setup
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com
+   git clone https://github.com/Froxyrfoyx/ShadeMaper.git
    cd ShadeMaper
    ```
 
@@ -83,24 +83,23 @@ Unlike basic single-threaded crawlers, ShadeMaper decouples the graphical user i
    pip install -r requirements.txt
    ```
 
-4. Run the application:
+4. Run the app:
    ```bash
    python run.py
    ```
 
 ---
 
-## Project Status & Known Limitations
+## Current Status & Limitations
 
-The project is currently at **`v0.9.0-beta`** and is maintained as a showcase of system architecture and application security engineering. Core components are complete and tested, though minor edge-case issues may occur under extreme concurrency:
+ShadeMaper is currently at **`v0.9.0-beta`**. The core scanning engine and detectors are tested and working, though there are a few known edge cases:
 
-* **Anti-Bot & Proof-of-Work Challenges:** The scanner does not currently support websites protected by strict anti-bot gates requiring JavaScript challenge solving or human-verification cookies (e.g., CAPTCHA / "Verify you are human" interstitials).
-* **DOM Context Isolation:** The headless DOM click emulator operates in an isolated context and does not synchronize dynamic session cookies back into the `curl_cffi` connection pool.
-* **SPA Query Mutations:** Deep fuzzing of complex Single Page Applications (SPAs) may occasionally pass malformed dynamic query parameters.
+* **Strict Anti-Bot Gates:** Does not yet solve interactive JavaScript challenges or CAPTCHAs (like "Verify you are human" pages).
+* **Headless Cookie Sync:** The Playwright DOM clicker runs in an isolated browser session and does not pass newly generated session cookies back to the `curl_cffi` workers.
+* **Complex SPAs:** Deep parameter fuzzing on heavy Single Page Applications can occasionally send malformed dynamic queries.
 
-Bug fixes, architectural improvements, and feature suggestions are welcome via **Pull Requests**.
+Issues, architecture feedback, and Pull Requests are welcome!
 
----
 
 ## Disclaimer
 
